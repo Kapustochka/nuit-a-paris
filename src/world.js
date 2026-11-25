@@ -79,7 +79,7 @@ export function buildParis(scene, renderer, data, city, props = {}) {
       const g = new THREE.Group();
       g.position.set(ax + dx / 2, 0, az + dz / 2); g.rotation.y = Math.atan2(-dz, dx);
       const slab = new THREE.Mesh(new THREE.BoxGeometry(L + 0.6, 0.3, 24), deck); slab.position.y = 0.0; g.add(slab);
-      for (const side of [-12, 12]) { const r = new THREE.Mesh(new THREE.BoxGeometry(L + 0.6, 1.1, 0.5), rail); r.position.set(0, 0.55, side); g.add(r); }
+      for (const side of [-12, 12]) { const r = new THREE.Mesh(new THREE.BoxGeometry(L + 0.6, 1.1, 0.5), rail); r.position.set(0, 0.55, side); r.userData.word = 'railing'; g.add(r); }
       g.userData.word = 'bridge';
       scene.add(g);
     }
@@ -215,7 +215,7 @@ export function buildParis(scene, renderer, data, city, props = {}) {
     }
     if (wallGeo.length) {
       const wall = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(wallGeo), wallMat);
-      wall.userData.word = 'wall';
+      wall.userData.word = 'parapet';
       scene.add(wall);
     }
   }

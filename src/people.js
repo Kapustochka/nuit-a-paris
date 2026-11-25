@@ -13,12 +13,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { words } from './french-words.js';
 import { isParis } from './city.js';
+import { GREETINGS_MORE, RAIN_GREETINGS_MORE } from './content/london.js';
 import { SHEETS } from './people-sheets.js';
 
 // Что говорят прохожие (ключи карточек из french-words.js; голос — assets/voice/people/<ключ>-f|m.mp3)
-const GREETINGS = ['bonsoirStreet', 'bonsoirMademoiselle', 'bonneSoiree', 'salut', 'belleNuit', 'ilFaitFrais', 'bonneNuit', 'pardon'];
+const PARIS_GREETINGS = ['bonsoirStreet', 'bonsoirMademoiselle', 'bonneSoiree', 'salut', 'belleNuit', 'ilFaitFrais', 'bonneNuit', 'pardon'];
+const GREETINGS = isParis ? PARIS_GREETINGS : [...PARIS_GREETINGS, ...GREETINGS_MORE];   // London passers-by have a few more
 // …а в дождь (rain.js) ещё и это
-const RAIN_GREETINGS = ['ilPleut', 'quelTemps'];
+const RAIN_GREETINGS = isParis ? ['ilPleut', 'quelTemps'] : ['ilPleut', 'quelTemps', ...RAIN_GREETINGS_MORE];
 const UMBRELLAS = [0x1a1820, 0x1a1820, 0x1a1820, 0x8a1e2a, 0x24305a, 0x2f5a4e, 0xd8a03a, 0x6a3a6a];
 
 // По каким дорогам ходят и как далеко от оси дороги их тротуар (м)
