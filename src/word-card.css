@@ -99,6 +99,13 @@
   color: var(--ink-soft);
 }
 #word-card .word-translation { margin-top: 8px; font-size: 14px; font-weight: 650; }
+#word-card:has(.word-artwork:not([hidden])) { max-height: min(88dvh, calc(100dvh - 84px)); }
+.word-artwork { margin: 12px 0 0; }
+.word-artwork img { display: block; width: 100%; height: auto; border-radius: 2px; }
+.word-artwork figcaption { margin-top: 5px; }
+.word-artwork figcaption span { display: block; }
+.word-artwork figcaption [lang="fr"] { font: italic 17px/1.25 var(--serif); }
+.word-artwork figcaption span + span { margin-top: 2px; color: var(--ink-soft); font-size: 12px; }
 .word-example { margin-top: 14px; padding-top: 13px; border-top: 1px dashed #8a5f6a55; }
 .word-example [lang="fr"] { font: italic 21px/1.25 var(--serif); }
 #word-card [data-field="meaning"] { margin-top: 5px; font-size: 13px; }

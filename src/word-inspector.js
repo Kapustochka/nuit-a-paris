@@ -62,6 +62,14 @@ export function installWordInspector(canvas, scene, camera, moonDirection, audio
     fields.ipa.textContent = entry.ipa ? `/${entry.ipa}/` : '';
     fields.reading.textContent = entry.reading || '';
     fields.translation.textContent = entry.translation;
+    const painting = object?.userData.painting;
+    fields.artwork.hidden = !painting;
+    if (painting) {
+      fields.artworkImage.alt = painting.alt;
+      fields.artworkImage.src = painting.src;
+      fields.artworkTitle.textContent = painting.title;
+      fields.artworkTranslation.textContent = painting.translation;
+    }
     fields.example.textContent = entry.example || '';
     fields.meaning.textContent = entry.meaning || '';
     fields.lines.replaceChildren(...(entry.lines || []).map(([french, russian]) => {
