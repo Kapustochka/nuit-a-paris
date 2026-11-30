@@ -665,46 +665,45 @@ function buildShops(scene, pois, polys, inside, rnd, props = {}, propRandom = rn
 
 // ═══ Площадь Тертр: мольберты ═════════════════════════════════
 function buildEasels(scene, inside, rnd) {
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x6a4424, roughness: 0.8 });
-  const paints = [0, 1, 2].map((k) => {
-    const [c, g] = canvas(96, 128);
-    const grd = g.createLinearGradient(0, 0, 0, 128);
-    grd.addColorStop(0, ['#4a4a9a', '#e8a070', '#7a5aa8'][k]); grd.addColorStop(1, ['#f0c090', '#5a3a70', '#f4d0a0'][k]);
-    g.fillStyle = grd; g.fillRect(0, 0, 96, 128);
-    const ground = ['#504759', '#4b374b', '#443747'][k];
-    g.fillStyle = ground;
-    g.beginPath(); g.moveTo(0, 103); g.quadraticCurveTo(44, 68, 96, 97); g.lineTo(96, 128); g.lineTo(0, 128); g.fill();
-    if (k === 0) {
-      g.fillStyle = '#d8bfa0';
-      for (const [x, y, w, h] of [[48, 48, 9, 14], [30, 63, 6, 9], [66, 65, 6, 8]]) {
-        g.beginPath(); g.ellipse(x, y, w, h, 0, Math.PI, 0); g.fill();
-        g.fillRect(x - w, y - 1, w * 2, 89 - y);
-      }
-      g.fillStyle = '#534660'; g.fillRect(44, 70, 8, 19);
-    } else {
-      const skyline = k === 1 ? [29, 37, 34, 48, 26, 33] : [49, 37, 23, 25, 40, 52];
-      skyline.forEach((h, i) => {
-        const x = 4 + 15 * i, y = 97 - h;
-        g.fillStyle = i % 2 ? '#514253' : '#69515c';
-        g.fillRect(x, y, 13, h);
-        g.beginPath(); g.moveTo(x - 1, y); g.lineTo(x + 6, y - 8); g.lineTo(x + 14, y); g.fill();
-        g.fillStyle = '#e8b56e';
-        g.fillRect(x + 3, y + 7, 3, 5); g.fillRect(x + 8, y + 18, 3, 5);
-      });
-    }
-    g.strokeStyle = '#bdab93'; g.lineWidth = 7; g.strokeRect(0, 0, 96, 128);
-    return new THREE.MeshBasicMaterial({ map: tex(c), color: 0xbcb5ad });
+  const paintings = [
+    { src: 'assets/paintings/place-du-tertre.webp', title: 'Le soir sur la place du Tertre', translation: 'Вечер на площади Тертр', alt: 'Девушка в берете смотрит на освещённые окна кафе.' },
+    { src: 'assets/paintings/boulangerie.webp', title: 'La boulangerie sous la pluie', translation: 'Булочная под дождём', alt: 'В мокрой мостовой отражается свет из бирюзовой витрины.' },
+    { src: 'assets/paintings/sacre-coeur.webp', title: 'Les marches du Sacré-Cœur', translation: 'Ступени Сакре-Кёр', alt: 'Над каменной лестницей видны белые купола базилики.' },
+  ];
+  const loader = new THREE.TextureLoader();
+  const paints = paintings.map(({ src }) => {
+    const material = new THREE.MeshBasicMaterial({ color: 0xe4d4c2 });
+    loader.load(src, (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      material.map = texture;
+      material.needsUpdate = true;
+    });
+    return material;
   });
-  const frameGeo = new THREE.BoxGeometry(0.06, 1.7, 0.06), canvGeo = new THREE.PlaneGeometry(0.62, 0.8);
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x74513b, roughness: 0.8 });
+  const box = (w, h, d, x, y, z, tilt = 0) => new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z);
+  const frameGeo = BufferGeometryUtils.mergeGeometries([
+    box(0.06, 1.7, 0.06, -0.26, 0.85, 0, -0.14),
+    box(0.06, 1.7, 0.06, 0.26, 0.85, 0, -0.14),
+    box(0.06, 1.7, 0.06, 0, 0.8, -0.3, 0.35),
+    box(0.93, 0.57, 0.04, 0, 1.15, 0.06, -0.14),
+    box(0.98, 0.035, 0.12, 0, 0.855, 0.11),
+  ]);
+  const canvGeo = new THREE.PlaneGeometry(0.88, 0.528);
   const spots = [];
   for (let i = 0; i < 16; i++) {
     const a = i / 16 * Math.PI * 2 + 0.2, r = 9 + (i % 2) * 2.2, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (inside(x, z)) continue;
     const g = new THREE.Group();
-    for (const dx of [-0.26, 0.26]) { const leg = new THREE.Mesh(frameGeo, frameMat); leg.position.set(dx, 0.85, 0); leg.rotation.x = -0.14; g.add(leg); }
-    const back = new THREE.Mesh(frameGeo, frameMat); back.position.set(0, 0.8, -0.3); back.rotation.x = 0.35; g.add(back);
-    const cv = new THREE.Mesh(canvGeo, paints[i % 3]); cv.position.set(0, 1.15, 0.06); cv.rotation.x = -0.14; g.add(cv);
-    g.traverse((part) => { if (part.isMesh) part.userData.word = part === cv ? 'painting' : 'easel'; });
+    const frame = new THREE.Mesh(frameGeo, frameMat);
+    frame.userData.word = 'easel';
+    const index = i % paintings.length;
+    const canvasMesh = new THREE.Mesh(canvGeo, paints[index]);
+    canvasMesh.position.set(0, 1.15, 0.084);
+    canvasMesh.rotation.x = -0.14;
+    canvasMesh.userData.word = 'painting';
+    canvasMesh.userData.painting = paintings[index];
+    g.add(frame, canvasMesh);
     g.position.set(x, 0, z); g.rotation.y = Math.atan2(x, z) + Math.PI + (rnd() - 0.5) * 0.6;
     scene.add(g);
     spots.push([x, z]);
