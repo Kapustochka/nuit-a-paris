@@ -223,3 +223,14 @@ export const TASKS = [
   ['sacre', 'Walk to Big Ben.', 'Дійти до Біг-Бена.', 1],
 ];
 export const BRAVO = ['Lovely evening! All done.', 'Чудовий вечір! Усе зроблено.'];
+
+// More content (stories, songs, talks, places, a task, words), kept in its own file
+import * as more from './london-more.js';
+Object.assign(words, more.words);
+Object.assign(starWords, more.starWords);
+Object.assign(talks, more.talks);
+starStories.push(...more.starStories);
+starSongs.push(...more.starSongs);
+PLACES.push(...more.PLACES);
+TASKS.push(...more.TASKS);
+export const GREETINGS_MORE = more.GREETINGS, RAIN_GREETINGS_MORE = more.RAIN_GREETINGS;

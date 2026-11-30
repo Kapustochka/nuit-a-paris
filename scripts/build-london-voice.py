@@ -33,7 +33,8 @@ const { starClips } = await import('./src/entries.js');
 const { talks, puzzled } = await import('./src/talk-lines.js');
 const { PLACES } = await import('./src/passport.js');
 const { TASKS, BRAVO } = await import('./src/evening.js');
-console.log(JSON.stringify({ words, star: starClips(), talks, puzzled, PLACES, TASKS, BRAVO }));""",
+const { GREETINGS_MORE, RAIN_GREETINGS_MORE } = await import('./src/content/london.js');
+console.log(JSON.stringify({ words, star: starClips(), talks, puzzled, PLACES, TASKS, BRAVO, greet: [...GREETINGS_MORE, ...RAIN_GREETINGS_MORE] }));""",
 ], text=True, cwd=root))
 
 end = lambda text: text if re.search(r"[.!?»”]$", text) else text + "."
@@ -58,7 +59,7 @@ for tid, talk in data["talks"].items():
 for n, (line, _ru) in enumerate(data["puzzled"]):
     both[f"talk/huh-{n}"] = line
 source = (root / "src/people.js").read_text(encoding="utf-8")
-for key in {k for block in re.findall(r"GREETINGS = \[(.*?)\];", source, re.S) for k in re.findall(r"'(\w+)'", block)}:
+for key in {k for block in re.findall(r"GREETINGS = (?:isParis \? )?\[(.*?)\]", source, re.S) for k in re.findall(r"'(\w+)'", block)} | set(data["greet"]):
     both[f"people/{key}"] = data["words"][key][0]
 
 out = root / "assets/london/voice"

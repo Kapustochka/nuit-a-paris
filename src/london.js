@@ -67,6 +67,7 @@ function clockFaces(group) {
     face.rotation.y = s * Math.PI / 2;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(3.5, 48), faceMat);
     disc.position.set(0, 57.6, 6.75);
+    disc.userData.word = 'clockFace';
     face.add(disc);
     for (let k = 0; k < 12; k++) {                     // hour marks
       const mk = new THREE.Mesh(new THREE.PlaneGeometry(0.22, k % 3 ? 0.5 : 0.8), handMat);
@@ -134,6 +135,7 @@ export function buildLondonLandmarks(scene, look, { tower, eye, glow }) {
     leg.position.set(s * 18, -35, -14); leg.rotation.z = s * 0.25; leg.rotation.x = -0.18;
     eyeGroup.add(leg);
   }
+  eyeGroup.traverse((o) => { if (o.isMesh) o.userData.word = 'londonEye'; });
   scene.add(eyeGroup);
 
   let audio = null, lastHour = new Date().getHours(), tick = 0;
