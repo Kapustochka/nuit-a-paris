@@ -9,3 +9,6 @@ people on street/
 /*.glb
 __pycache__/
 node_modules/
+
+# Backend data when it is started locally
+/data/

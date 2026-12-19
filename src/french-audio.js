@@ -79,7 +79,8 @@ export function createFrenchAudio({ onActivity = () => {} } = {}) {
     }
     player.onended = done;
     // Слова с улицы лежат в WAV, находки из звёзд и разговоры — в сжатом MP3.
-    player.src = isParis ? `assets/voice/${clip}.${/^(star|talk|people|place|evening)\//.test(clip) ? 'mp3' : 'wav'}`
+    // Голос ИИ-персонажей приходит с сервера игры готовым адресом (server/lib/voice.mjs)
+    player.src = clip.startsWith('api/') ? clip : isParis ? `assets/voice/${clip}.${/^(star|talk|people|place|evening)\//.test(clip) ? 'mp3' : 'wav'}`
       : `assets/london/voice/${clip}.mp3`;   // all London clips are MP3 (scripts/build-london-voice.py)
     let fallingBack = false;
     const fallback = () => {

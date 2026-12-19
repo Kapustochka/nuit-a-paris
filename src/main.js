@@ -23,8 +23,10 @@ import { createPassport } from './passport.js';
 import { createRain } from './rain.js';
 import { createAmbient } from './ambient.js';
 import { createEvening } from './evening.js';
+import { connectCloud, installCloudPanel } from './cloud.js';
 
 const loading = document.getElementById('loading');
+const cloudReady = connectCloud();   // прогресс с сервера, если он есть: запрос идёт, пока грузится город
 installLanguage();                   // интерфейс на языке города (i18n.js)
 if (!isParis) {                      // та же игра, другой город (city.js)
   document.title = CITY.title;
@@ -150,10 +152,12 @@ world.lightHeroine(heroine.root, { clarity: !originalHero });
 world.paint(scene);                 // прохожие и всё остальное — в живописный свет
 let people = null;
 const blocked = (x, z) => world.blocked(x, z) || passersby.some((actor) => passerbyBlocksStep(actor, player, x, z)) || !!people?.blocksStep(x, z);
+await cloudReady;                    // дальше модули читают прогресс из браузера
 const cityAudio = createCityAudio(world.soundSpots);
 const rain = createRain(renderer, world, { phone, cityAudio });
 const audio = createFrenchAudio({ onActivity: (active) => cityAudio.setDucked(active) });
 const lesson = createLesson((key) => inspector.show(key));
+installCloudPanel(document.getElementById('notebook'));
 const talk = createTalk({ audio, lesson, player });   // разговоры с прохожими (talk.js)
 const passport = createPassport(mapData, { audio, lesson, minimap, player });   // «Паспорт Монмартра»
 const inspector = installWordInspector(renderer.domElement, scene, camera, world.sky.moonDirection, audio, lesson.inspect, lesson.review);
