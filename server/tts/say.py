@@ -8,11 +8,24 @@ import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import lameenc
-from piper import PiperVoice, SynthesisConfig
+import onnxruntime
+from piper import PiperConfig, PiperVoice, SynthesisConfig
+
+
+def load(name):
+    path = f"/voices/{name}.onnx"
+    options = onnxruntime.SessionOptions()
+    # By default onnxruntime starts a thread for every core of the server. The container may use only 2 cores,
+    # so the threads of both voices block each other: measured 9-25 s per phrase. One thread: about 1 s.
+    options.intra_op_num_threads = 1
+    with open(path + ".json", encoding="utf-8") as file:
+        config = PiperConfig.from_dict(json.load(file))
+    return PiperVoice(session=onnxruntime.InferenceSession(path, sess_options=options, providers=["CPUExecutionProvider"]), config=config)
+
 
 VOICES = {
-    "f": (PiperVoice.load("/voices/fr_FR-siwis-medium.onnx"), SynthesisConfig()),
-    "m": (PiperVoice.load("/voices/fr_FR-upmc-medium.onnx"), SynthesisConfig(speaker_id=1)),   # 1 = "pierre"
+    "f": (load("fr_FR-siwis-medium"), SynthesisConfig()),
+    "m": (load("fr_FR-upmc-medium"), SynthesisConfig(speaker_id=1)),   # 1 = "pierre"
 }
 lock = threading.Lock()
 
@@ -54,6 +67,8 @@ class Handler(BaseHTTPRequestHandler):
             if not text or voice not in VOICES:
                 return self.answer(400, b"bad request")
             self.answer(200, say(text, voice), "audio/mpeg")
+        except ConnectionError:
+            pass   # the backend stopped waiting
         except (KeyError, ValueError, TypeError):
             self.answer(400, b"bad request")
         except Exception as error:
