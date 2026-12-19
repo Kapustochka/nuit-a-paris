@@ -42,8 +42,10 @@ const SCHEMA = {
   },
 };
 
-const prompt = (who, rain) => `You play a character in "Nuit à Paris", a game for learning French set in Montmartre at night.
-Your character: ${who}. ${rain ? 'It is raining right now.' : 'The night is dry and calm.'}
+const MEN = ['gentleman', 'baker', 'accordionist', 'waiter', 'bike-courier', 'street-cleaner'];
+
+const prompt = (who, female, rain) => `You play a character in "Nuit à Paris", a game for learning French set in Montmartre at night.
+Your character: ${who}. The character is a ${female ? 'woman: feminine forms about herself, "enchantée"' : 'man: masculine forms about himself, "enchanté"'}. ${rain ? 'It is raining right now.' : 'The night is dry and calm.'}
 The player is a beginner (level A1-A2) who speaks Russian. Their heroine is a young woman visiting Paris.
 
 The answer of the character ("fr"):
@@ -71,7 +73,7 @@ const line = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().sli
 export function createTalk({ env, dataDir, voice, now = Date.now }) {
   const apiKey = env.OPENROUTER_API_KEY || '';
   const base = env.OPENROUTER_BASE || 'https://openrouter.ai/api/v1';
-  const models = (env.TALK_MODELS || 'qwen/qwen4-35b-a3b,deepseek/deepseek-v4.1-flash-1214').split(',').map((m) => m.trim()).filter(Boolean);
+  const models = (env.TALK_MODELS || 'deepseek/deepseek-v4.1-flash-1214,qwen/qwen4-35b-a3b').split(',').map((m) => m.trim()).filter(Boolean);
   const weekUsd = Number(env.GAME_WEEK_USD || 1), dayMessages = Number(env.DAY_MESSAGES || 150);
   const RESERVE = 0.002;                  // counted for a request in flight; real ones cost about 0.0001
   const file = dataDir + '/usage.json';
@@ -100,7 +102,7 @@ export function createTalk({ env, dataDir, voice, now = Date.now }) {
   function parse(text) {
     const value = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
     const fr = line(value.fr, 300), ru = line(value.ru, 300);
-    if (!fr) throw new Error('empty answer');
+    if (!fr || !ru) throw new Error('the answer or its translation is empty');
     return { fr, ru, fix: { ok: value.fix?.ok === true, fr: line(value.fix?.fr, 300), ru: line(value.fix?.ru, 300) } };
   }
 
@@ -111,6 +113,7 @@ export function createTalk({ env, dataDir, voice, now = Date.now }) {
       if (!apiKey) throw new HttpError(503, 'ИИ-персонажи пока не подключены.');
       const known = typeof who === 'string' && Object.hasOwn(CAST, who);
       const [name, character] = known ? CAST[who] : PASSERBY[woman === true];
+      const female = known ? !MEN.includes(who) : woman === true;
       const said = line(text, 240);
       const past = (Array.isArray(history) ? history : []).slice(-12)
         .map((turn) => ({ role: turn?.me === true ? 'user' : 'assistant', content: line(turn?.fr, 300) })).filter((turn) => turn.content);
@@ -122,7 +125,7 @@ export function createTalk({ env, dataDir, voice, now = Date.now }) {
       inFlight++;
       let spent = 0, answer = null, failure = null;
       try {
-        const messages = [{ role: 'system', content: prompt(character, rain === true) }, ...past,
+        const messages = [{ role: 'system', content: prompt(character, female, rain === true) }, ...past,
           { role: 'user', content: said || '(The heroine comes up to you. Greet her first. There is nothing to correct: fix.ok = true.)' }];
         for (let attempt = 0; attempt < 2 && !answer; attempt++) {
           try {
@@ -151,7 +154,6 @@ export function createTalk({ env, dataDir, voice, now = Date.now }) {
       const same = (a, b) => a.toLowerCase().replace(/[’']/g, "'").replace(/[\s.!?…,]/g, '') === b.toLowerCase().replace(/[’']/g, "'").replace(/[\s.!?…,]/g, '');
       let fix = null;
       if (said) fix = answer.fix.ok || !answer.fix.fr || same(answer.fix.fr, said) ? { ok: true } : { ok: false, fr: answer.fix.fr, ru: answer.fix.ru, audio: voice.prepare(answer.fix.fr, true) };
-      const female = known ? !['gentleman', 'baker', 'accordionist', 'waiter', 'bike-courier', 'street-cleaner'].includes(who) : woman === true;
       return { name, fr: answer.fr, ru: answer.ru, audio: voice.prepare(answer.fr, female), fix };
     },
   };

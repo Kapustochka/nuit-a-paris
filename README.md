@@ -24,6 +24,25 @@ On macOS, run `python3 -m http.server 8080 --bind 127.0.0.1` in the game folder 
 From a phone on the same Wi-Fi network, open `http://<computer IP>:8080` (the IP is shown in the `start.bat` window).
 Windows may ask about the firewall — allow access on private networks.
 
+## Own server: AI characters and saved progress
+
+The game is static and works anywhere. If it is served together with the small backend from `server/`, it gets three more things:
+
+- **Free talks.** Double-click a passer-by, then **✨ Поговорить свободно (ИИ)**: write anything in French, the character (the baker, the painter, the waiter…) answers in simple French with a translation and a voice, and your phrase is shown corrected with a short explanation.
+- **Progress on the server.** The notebook, reviews, stars, passport, finished talks and tonight's tasks are saved for the player and joined between devices (`src/progress-merge.js`); nothing found on one device is lost on another.
+- **Voice cache.** Piper speaks each new phrase once, then the MP3 comes from disk.
+
+The talks and the saved progress need a player code: **Блокнот → Код игрока → Войти** (once per browser). To bring the progress from another copy of the game (for example GitHub Pages), press **Скопировать прогресс** there and **Вставить прогресс** here. Without a backend the game hides all this and keeps everything in the browser.
+
+How it is built:
+
+- `server/app.mjs`, `server/lib/` — Node.js 22 API without npm packages: login, progress, talks through OpenRouter, speech cache. The characters and the rules for corrections are in `server/lib/talk.mjs`.
+- `server/tts/` — Piper with the same two French voices as the recorded clips; it has no internet access.
+- Settings come only from environment variables on the server: `OPENROUTER_API_KEY`, `PLAYER_CODES` (`name=code,name=code`, 12+ characters), `SESSION_SECRET` (32+ characters), `TALK_MODELS`, `GAME_WEEK_USD` (money limit per week), `DAY_MESSAGES`, `VOICE_CACHE_MB`, `TTS_URL`, `DATA_DIR`. **Never put real values in this repository: it is public.**
+- The server checks `main` every two minutes and publishes a new commit by itself. If the new backend does not start, the previous version keeps working.
+
+Tests (free, the model and the speech are faked): `node --test tests/*.test.mjs`.
+
 ## Controls
 - Computer: WASD / arrow keys — walk, Shift — run, Space — jump, F — punch, M — big map, mouse — camera, wheel — zoom.
 - Phone: left half of the screen — joystick (push to the edge to run), right half — camera, two fingers — zoom.
@@ -72,6 +91,7 @@ The heroine has a separate fine silhouette (configured in CSS pixels) and a slig
 - `src/minimap.js` — minimap and the big map (M)
 - `src/controls.js` — keyboard, joystick, camera
 - `src/main.js` — game loop
+- `src/cloud.js`, `src/progress-merge.js` — connection to the game's own backend, saved progress and moving it with a code
 - `src/word-review.js` — notebook-word review scheduling; run `node --test tests/word-review.test.mjs` to check it
 - `src/people.js` — painted passers-by: bodies from simple shapes with coats, scarves, hats, bags and baguettes, a walking cycle computed from a formula, routes on the OSM footpaths and greetings. Their voices are in `assets/voice/people/`, built by `scripts/build-people-voice.py` (Piper: fr_FR-siwis for women, the “pierre” voice of fr_FR-upmc for men)
 - `src/rain.js` — the weather: rain streaks drawn over the painted frame, wetter ground (`uWet` in `paint/paint.js`), thicker clouds and haze

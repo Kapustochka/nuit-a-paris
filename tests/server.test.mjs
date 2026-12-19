@@ -108,7 +108,7 @@ test('talk: answer, correction and voices; the phrase is spoken once and then co
   const { body, key } = ai.calls[0];
   assert.equal(key, 'Bearer sk-test-secret');
   assert.deepEqual(body.messages.map((m) => m.role), ['system', 'assistant', 'user']);
-  assert.match(body.messages[0].content, /Marcel/);
+  assert.match(body.messages[0].content, /Marcel.*is a man/);
   const clip = await call('/' + answer.audio);
   assert.equal(clip.status, 200);
   assert.equal(clip.headers.get('content-type'), 'audio/mpeg');
@@ -142,6 +142,9 @@ test('talk: the history and the text are cut, unknown characters become passers-
 test('talk: a broken answer is asked again once, a refused key is not', async () => {
   ai.calls.length = 0; ai.answer = 'not json';
   assert.equal((await call('/api/talk', { method: 'POST', data: { text: 'Salut' } })).status, 502);
+  assert.equal(ai.calls.length, 2);
+  ai.calls.length = 0; ai.answer = { ...good, ru: '' };
+  assert.equal((await call('/api/talk', { method: 'POST', data: { text: 'Salut' } })).status, 502, 'an answer without a translation is not shown');
   assert.equal(ai.calls.length, 2);
   ai.calls.length = 0; ai.status = 403;
   const res = await call('/api/talk', { method: 'POST', data: { text: 'Salut' } });
