@@ -26,6 +26,14 @@ import { createEvening } from './evening.js';
 import { connectCloud, installCloudPanel } from './cloud.js';
 
 const loading = document.getElementById('loading');
+// Доля загруженных файлов: на медленной сети начало занимает десятки секунд, и надпись без движения похожа на зависание
+let loaded = 0;
+const loadingText = (text) => { loading.dataset.text = text; loading.textContent = loaded ? `${text} ${loaded}%` : text; };
+THREE.DefaultLoadingManager.onProgress = (_url, done, total) => {
+  if (!loading.isConnected || total < 8) return;
+  loaded = Math.max(loaded, Math.min(99, Math.round(done / total * 100)));
+  loadingText(loading.dataset.text || loading.textContent);
+};
 const cloudReady = connectCloud();   // прогресс с сервера, если он есть: запрос идёт, пока грузится город
 installLanguage();                   // интерфейс на языке города (i18n.js)
 if (!isParis) {                      // та же игра, другой город (city.js)
@@ -121,14 +129,14 @@ const streetProps = loadStreetProps();
 // Героиня загружается одновременно с картой и реквизитом, а не после сборки всего города.
 const heroineLoad = loadHeroine(scene, 1.65, CITY.heroine).then((heroine) => ({ heroine }), (error) => ({ error }));
 const terrainLoad = loadTerrain();
-const mapData = await loadMapData((t) => { loading.textContent = t; }).catch(fail);
+const mapData = await loadMapData(loadingText).catch(fail);
 const world = buildParis(scene, renderer, mapData, { terrain: await terrainLoad }, await streetProps);
 painter?.setAir(world.air);
 const controls = createControls(renderer.domElement);
 controls.state.camDist = 3.6;
 const minimap = createMinimap(document.getElementById('minimap'), mapData);
 
-loading.textContent = isParis ? 'Bonsoir…' : 'Good evening…';
+loadingText(isParis ? 'Bonsoir…' : 'Good evening…');
 const loadedHeroine = await heroineLoad;
 if (loadedHeroine.error) fail(loadedHeroine.error);
 const heroine = loadedHeroine.heroine;
@@ -152,7 +160,7 @@ world.lightHeroine(heroine.root, { clarity: !originalHero });
 world.paint(scene);                 // прохожие и всё остальное — в живописный свет
 let people = null;
 const blocked = (x, z) => world.blocked(x, z) || passersby.some((actor) => passerbyBlocksStep(actor, player, x, z)) || !!people?.blocksStep(x, z);
-await cloudReady;                    // дальше модули читают прогресс из браузера
+await cloudReady();                  // дальше модули читают прогресс из браузера
 const cityAudio = createCityAudio(world.soundSpots);
 const rain = createRain(renderer, world, { phone, cityAudio });
 const audio = createFrenchAudio({ onActivity: (active) => cityAudio.setDucked(active) });

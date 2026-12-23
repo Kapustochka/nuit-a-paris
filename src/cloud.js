@@ -6,15 +6,18 @@ import { mergeProgress, PROGRESS_KEY } from './progress-merge.js';
 
 const SYNC_KEY = 'nuit-a-paris:cloud';      // { player, base }: what was last saved from this browser
 const SAVE_EVERY = 10_000, WAIT = 3000;
+const RETRY = [5000, 15_000, 45_000, 120_000];   // the last pause repeats
 export const cloud = { online: false, ai: false, player: null, saved: null };
+const listeners = new Set();
+const changed = () => { for (const listener of listeners) listener(); };
 
 async function api(path, { method = 'GET', data, signal, keepalive } = {}) {
   const res = await fetch(new URL(`api/${path}`, document.baseURI), { method, signal, keepalive, credentials: 'same-origin', cache: 'no-store',
     ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) });
   const answer = await res.json().catch(() => null);
   if (res.status === 409 || res.ok) return { status: res.status, ...answer };
-  if (res.status === 401) cloud.player = null;
-  throw new Error(answer?.error || 'Сервер не отвечает. Попробуй позже.');
+  if (res.status === 401 && cloud.player) { cloud.player = null; changed(); }
+  throw Object.assign(new Error(answer?.error || 'Сервер не отвечает. Попробуй позже.'), { status: res.status });
 }
 export const freeTalk = (data, signal) => api('talk', { method: 'POST', data, signal });
 
@@ -42,7 +45,7 @@ async function pull(signal) {
   const merged = mergeProgress(saved?.player === cloud.player ? saved.base : {}, local(), server.data);
   store(merged);
   if (equal(merged, server.data)) remember(merged);
-  else { base = { ...server.data }; await push({}); }
+  else { base = { ...server.data }; save(); }
 }
 
 // Only what changed here since the last save is added to the newest copy on the server, so two open devices
@@ -66,21 +69,54 @@ const save = (options) => {
   return saving;
 };
 
-// Never delays the start for long: without an answer in time the game simply goes on from the browser's copy
-export async function connectCloud() {
-  if (location.protocol === 'file:') return;
-  const signal = AbortSignal.timeout(WAIT);
-  try {
-    const health = await api('health', { signal });
-    if (health.app !== 'nuit-a-paris') return;
-    Object.assign(cloud, { online: true, ai: health.ai === true, player: health.player });
-    if (!cloud.player) return;
-    await pull(signal);
-    setInterval(save, SAVE_EVERY);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) save({ keepalive: true }); });
-  } catch (error) {
-    // Logged in but the first exchange failed: do not save until the next visit, or the newer copy could be lost
-    if (cloud.online) console.warn('Прогресс с сервера не загрузился:', error.message);
+async function hello(signal) {
+  const health = await api('health', { signal });
+  if (health.app !== 'nuit-a-paris') throw Object.assign(new Error('another site'), { status: 404 });
+  Object.assign(cloud, { online: true, ai: health.ai === true, player: health.player });
+}
+function keepSaving() {
+  setInterval(save, SAVE_EVERY);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save({ keepalive: true }); });
+}
+
+// The request goes out at once, while the city is loading. The game calls the returned function when it is ready to read
+// the storage: from then on the server gets at most WAIT ms more, and the game goes on from the browser's copy.
+export function connectCloud({ wait = WAIT, retry = RETRY } = {}) {
+  if (location.protocol === 'file:') return async () => {};
+  const stop = new AbortController();
+  const first = (async () => {
+    await hello(stop.signal);
+    if (cloud.player) { await pull(stop.signal); keepSaving(); }
+  })().catch((error) => {
+    // A copy of the game without a backend (GitHub Pages) answers 404: nothing to wait for
+    if (error.status >= 400 && error.status < 500) return;
+    console.warn('Сервер игры пока не ответил:', error.message);
+    connectLater(retry);
+  }).finally(changed);
+  return () => { const timer = setTimeout(() => stop.abort(), wait); return first.finally(() => clearTimeout(timer)); };
+}
+
+// A slow network or a restart of the server must not switch the talks and the saving off until the page is reloaded.
+// The game is already running, so its storage is left alone: this device's finds are only added to the server's copy
+// (push merges the two), and finds from other devices appear here on the next visit.
+async function connectLater(retry) {
+  for (let i = 0; ; i++) {
+    await new Promise((done) => { setTimeout(done, retry[Math.min(i, retry.length - 1)]); });
+    try {
+      const signal = AbortSignal.timeout(20_000);
+      await hello(signal);
+      if (cloud.player) {
+        const saved = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+        // The browser still holds another player's progress: only the start of the game may sort that out
+        if (!saved?.player || saved.player === cloud.player) {
+          server = await api('progress', { signal });
+          base = saved?.base || {};
+          keepSaving(); save();
+        }
+      }
+      changed();
+      return;
+    } catch (error) { if (error.status >= 400 && error.status < 500) { changed(); return; } }
   }
 }
 
@@ -121,9 +157,12 @@ export function installCloudPanel(notebook) {
   const $ = (selector) => box.querySelector(selector);
   const login = $('.cloud-login'), player = $('.cloud-player'), bring = $('.cloud-import'), status = $('.cloud-status');
   const tell = (text) => { status.textContent = text; };
-  login.hidden = !cloud.online || !!cloud.player;
-  player.hidden = !cloud.player;
-  player.firstElementChild.textContent = `Прогресс хранится на сервере · ${cloud.player}`;
+  const show = () => {
+    login.hidden = !cloud.online || !!cloud.player;
+    player.hidden = !cloud.player;
+    player.firstElementChild.textContent = `Прогресс хранится на сервере · ${cloud.player}`;
+  };
+  show(); listeners.add(show);
   // Typing must not move the heroine or open the map
   for (const type of ['keydown', 'keyup']) box.addEventListener(type, (event) => { if (event.key !== 'Escape') event.stopPropagation(); });
 
